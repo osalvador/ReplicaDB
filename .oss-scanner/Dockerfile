@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY . /src
 WORKDIR /src
 
-# org.replicadb:ReplicaDB:1.0.2 is not on Maven Central, so install it locally first.
+# Install the current CLI artifact locally before building the server.
 RUN mvn -B -ntp install -DskipTests \
     && mvn -B -ntp -f replicadb-server/pom.xml dependency:go-offline
 
@@ -18,3 +18,6 @@ RUN mvn -B -ntp install -DskipTests \
 RUN mvn -B -ntp -f replicadb-server/pom.xml package -DskipTests \
     && mvn -B -ntp -f replicadb-server/pom.xml dependency:get -Dartifact=org.apache.maven.surefire:surefire-junit-platform:3.2.5 \
     && mvn -B -ntp -f replicadb-server/pom.xml dependency:get -Dartifact=org.junit.platform:junit-platform-launcher:6.0.3
+
+# Resolve the CLI's current Surefire provider and JUnit launcher before networking is disabled.
+RUN mvn -B -ntp -Dtest=CliOfflineExecutionTest test
