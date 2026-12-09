@@ -9,6 +9,8 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.containers.wait.strategy.WaitAllStrategy;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -30,7 +32,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PostgresNotificationPublisherIT {
 
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+            .waitingFor(new WaitAllStrategy()
+                    // PostgreSQL logs readiness once during initialization and again after the final start.
+                    .withStrategy(Wait.forLogMessage(".*database system is ready to accept connections.*\\s", 2))
+                    .withStrategy(Wait.forListeningPort())
+                    .withStartupTimeout(Duration.ofSeconds(60)));
 
     @Test
     void deliversCommittedRunNotificationAfterCommit() throws Exception {
