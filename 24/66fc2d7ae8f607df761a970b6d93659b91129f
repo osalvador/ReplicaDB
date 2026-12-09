@@ -1,0 +1,19 @@
+replicadb-server/src/test/java/org/replicadb/server/job/persistence/PostgresNotificationPublisherIT.java
+  s_c61d193c2bce83::t_30c5428fd6b36f 12-13,35-40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2466fc2d7ae8f607df761a970b6d93659b91129f",
+  "prompts": {},
+  "sessions": {
+    "s_c61d193c2bce83": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2175c-dcd7-76b2-a0e7-8d4278e820f8",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Oscar Salvador Magallanes <osalvador@gmail.com>"
+    }
+  }
+}
