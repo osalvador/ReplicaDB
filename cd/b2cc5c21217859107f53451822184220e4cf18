@@ -1,0 +1,21 @@
+.oss-scanner/Dockerfile
+  s_78eff3f7eb45b7::t_c8e35f3fb28741 13,21-23
+SECURITY.md
+  s_78eff3f7eb45b7::t_d3dbefb50ee966 1-13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "cdb2cc5c21217859107f53451822184220e4cf18",
+  "prompts": {},
+  "sessions": {
+    "s_78eff3f7eb45b7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25a67-06cb-7cf3-806a-988eb997ceb6",
+        "model": "unknown"
+      },
+      "human_author": "Oscar Salvador Magallanes <osalvador@gmail.com>"
+    }
+  }
+}
