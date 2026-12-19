@@ -1,0 +1,30 @@
+DEPLOYMENT.md
+  h_f05deac661d90c 57-58
+README.md
+  h_f05deac661d90c 76-77
+RELEASE_GUIDE.md
+  h_f05deac661d90c 3,42,48,65,71-72,81-85,138
+docker-compose.server.yml
+  h_f05deac661d90c 23,55,87,130
+pom.xml
+  h_f05deac661d90c 9
+replicadb-server/Dockerfile
+  h_f05deac661d90c 3
+replicadb-server/README.md
+  h_f05deac661d90c 1,11
+replicadb-server/frontend/README.develop.md
+  h_f05deac661d90c 374
+replicadb-server/pom.xml
+  h_f05deac661d90c 16,43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "16e56178bc0c71ae09a46088da7c3f199b23de6c",
+  "prompts": {},
+  "humans": {
+    "h_f05deac661d90c": {
+      "author": "Oscar Salvador Magallanes <osalvador@gmail.com>"
+    }
+  }
+}
