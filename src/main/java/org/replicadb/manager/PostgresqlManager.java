@@ -112,12 +112,29 @@ public class PostgresqlManager extends SqlManager {
             
             // Determine appropriate COPY format based on column types
             if (shouldUseBinaryCopy(rsmd)) {
+                int[] sinkColumnTypes = null;
+                String[] sinkColumnTypeNames = null;
+                try (Statement stmt = this.connection.createStatement();
+                     ResultSet sinkRs = stmt.executeQuery("SELECT " + allColumns + " FROM " + tableName + " WHERE 1=0")) {
+                    ResultSetMetaData sinkRsmd = sinkRs.getMetaData();
+                    int sinkColumnCount = sinkRsmd.getColumnCount();
+                    sinkColumnTypes = new int[sinkColumnCount];
+                    sinkColumnTypeNames = new String[sinkColumnCount];
+                    for (int i = 1; i <= sinkColumnCount; i++) {
+                        sinkColumnTypes[i - 1] = sinkRsmd.getColumnType(i);
+                        sinkColumnTypeNames[i - 1] = sinkRsmd.getColumnTypeName(i);
+                    }
+                } catch (SQLException e) {
+                    LOG.warn("Could not fetch sink column metadata for table {}. Falling back to source metadata: {}",
+                             tableName, e.getMessage());
+                }
+
                 LOG.info("Binary columns detected, using COPY (FORMAT BINARY) for table {}", tableName);
                 String copyCmd = "COPY " + tableName + " (" + allColumns + ") FROM STDIN (FORMAT BINARY)";
                 copyIn = copyManager.copyIn(copyCmd);
                 
                 try {
-                    totalRows = insertDataViaBinaryCopy(resultSet, taskId, rsmd, copyIn);
+                    totalRows = insertDataViaBinaryCopy(resultSet, taskId, rsmd, sinkColumnTypes, sinkColumnTypeNames, copyIn);
                     this.getConnection().commit();
                     return totalRows;
                 } catch (Exception e) {
@@ -678,6 +695,15 @@ public class PostgresqlManager extends SqlManager {
     private int insertDataViaBinaryCopy(ResultSet resultSet, int taskId, 
                                        ResultSetMetaData rsmd, CopyIn copyIn) 
                                        throws SQLException, IOException {
+        return insertDataViaBinaryCopy(resultSet, taskId, rsmd, null, null, copyIn);
+    }
+
+    private int insertDataViaBinaryCopy(ResultSet resultSet, int taskId, 
+                                       ResultSetMetaData rsmd,
+                                       int[] sinkColumnTypes,
+                                       String[] sinkColumnTypeNames,
+                                       CopyIn copyIn) 
+                                       throws SQLException, IOException {
         int totalRows = 0;
         int columnsNumber = rsmd.getColumnCount();
         
@@ -718,7 +744,12 @@ public class PostgresqlManager extends SqlManager {
                 
                 // For each field
                 for (int i = 1; i <= columnsNumber; i++) {
-                    int columnType = rsmd.getColumnType(i);
+                    int columnType = (sinkColumnTypes != null && i - 1 < sinkColumnTypes.length)
+                        ? sinkColumnTypes[i - 1]
+                        : rsmd.getColumnType(i);
+                    String columnTypeName = (sinkColumnTypeNames != null && i - 1 < sinkColumnTypeNames.length)
+                        ? sinkColumnTypeNames[i - 1]
+                        : rsmd.getColumnTypeName(i);
                     
                     switch (columnType) {
                         case Types.BINARY:
@@ -858,8 +889,7 @@ public class PostgresqlManager extends SqlManager {
                             if (resultSet.wasNull() || time == null) {
                                 dos.writeInt(-1);
                             } else {
-                                String typeName = rsmd.getColumnTypeName(i);
-                                if ("timetz".equalsIgnoreCase(typeName)) {
+                                if ("timetz".equalsIgnoreCase(columnTypeName)) {
                                     // TIME WITH TIME ZONE: 12 bytes (8 bytes time + 4 bytes timezone offset)
                                     // PostgreSQL stores as microseconds since midnight + timezone offset in seconds
                                     long microseconds = (time.getTime() % 86400000L) * 1000L;
@@ -928,7 +958,7 @@ public class PostgresqlManager extends SqlManager {
                             // Complex types should NEVER reach binary COPY path
                             // shouldUseBinaryCopy() must return false for these types
                             String complexColName = rsmd.getColumnName(i);
-                            String complexTypeName = rsmd.getColumnTypeName(i);
+                            String complexTypeName = columnTypeName;
                             LOG.warn("Binary COPY does not support {} type (column: {}, type code: {})", 
                                       complexTypeName, complexColName, columnType);
                             throw new IllegalStateException(
@@ -939,7 +969,7 @@ public class PostgresqlManager extends SqlManager {
                             
                         case Types.OTHER:
                             // Check for complex types that should use TEXT COPY
-                            String typeName = rsmd.getColumnTypeName(i);
+                            String typeName = columnTypeName;
                             if ("json".equalsIgnoreCase(typeName) || 
                                 "jsonb".equalsIgnoreCase(typeName) ||
                                 "interval".equalsIgnoreCase(typeName)) {

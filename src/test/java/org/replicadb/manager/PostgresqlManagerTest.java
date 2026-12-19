@@ -98,6 +98,70 @@ class PostgresqlManagerTest {
     }
 
     @Test
+    void testShouldUseBinaryCopy_returnsTrueForOracleSourceWithBlob() throws Exception {
+        String[] args = {
+            "--source-connect", "jdbc:oracle:thin:@localhost:1521/ORCL",
+            "--source-table", "T_BIN",
+            "--sink-connect", "jdbc:postgresql://localhost:5432/test",
+            "--sink-table", "t_bin",
+            "--fetch-size", "100",
+            "--jobs", "1"
+        };
+        ToolOptions oracleOptions = new ToolOptions(args);
+        PostgresqlManager oracleSinkManager = new PostgresqlManager(oracleOptions, DataSourceType.SINK);
+
+        ResultSetMetaData mockRsmd = createMockMetadata(
+            new int[]{Types.NUMERIC, Types.NUMERIC, Types.BLOB}
+        );
+
+        java.lang.reflect.Method method = PostgresqlManager.class.getDeclaredMethod(
+            "shouldUseBinaryCopy",
+            ResultSetMetaData.class
+        );
+        method.setAccessible(true);
+        boolean result = (boolean) method.invoke(oracleSinkManager, mockRsmd);
+        assertTrue(result, "Should keep binary COPY enabled for Oracle sources with BLOB columns");
+    }
+
+    @Test
+    void testBinaryCopy_UsesSinkColumnTypesForNumericSource() throws Exception {
+        // Simulates Oracle NUMBER (Types.NUMERIC) mapped to PostgreSQL bigint, integer, smallint, boolean
+        MockResultSet mockRs = new MockResultSet(
+            new int[]{Types.NUMERIC, Types.NUMERIC, Types.NUMERIC, Types.NUMERIC},
+            new Object[][]{
+                {BigDecimal.ZERO, BigDecimal.valueOf(42), BigDecimal.valueOf(1), BigDecimal.ONE}
+            }
+        );
+        int[] sinkColumnTypes = new int[]{Types.BIGINT, Types.INTEGER, Types.SMALLINT, Types.BOOLEAN};
+        String[] sinkColumnTypeNames = new String[]{"int8", "int4", "int2", "bool"};
+
+        MockCopyIn mockCopyIn = new MockCopyIn();
+        java.lang.reflect.Method method = PostgresqlManager.class.getDeclaredMethod(
+            "insertDataViaBinaryCopy",
+            ResultSet.class, int.class, ResultSetMetaData.class, int[].class, String[].class, CopyIn.class
+        );
+        method.setAccessible(true);
+        int rows = (int) method.invoke(manager, mockRs, 0, mockRs.getMetaData(), sinkColumnTypes, sinkColumnTypeNames, mockCopyIn);
+
+        assertEquals(1, rows);
+        byte[] data = mockCopyIn.getWrittenData();
+        DataInputStream dis = new DataInputStream(new ByteArrayInputStream(data));
+        // Skip 19-byte PGCOPY header
+        byte[] header = new byte[19];
+        dis.readFully(header);
+
+        assertEquals(4, dis.readShort(), "Field count should be 4");
+        assertEquals(8, dis.readInt(), "BIGINT field length must be 8 bytes");
+        assertEquals(0L, dis.readLong(), "Oracle NUMBER(0) into BIGINT must encode as 0L, not binary numeric");
+        assertEquals(4, dis.readInt(), "INTEGER field length must be 4 bytes");
+        assertEquals(42, dis.readInt());
+        assertEquals(2, dis.readInt(), "SMALLINT field length must be 2 bytes");
+        assertEquals((short) 1, dis.readShort());
+        assertEquals(1, dis.readInt(), "BOOLEAN field length must be 1 byte");
+        assertEquals((byte) 1, dis.readByte());
+    }
+
+    @Test
     void testHasBinaryColumns_withNullMetadata() throws Exception {
         boolean result = invokeHasBinaryColumns(null);
         assertFalse(result, "Should return false for null metadata");
@@ -440,14 +504,17 @@ class PostgresqlManagerTest {
         public int getInt(int columnIndex) {
             Object value = rows[currentRow][columnIndex - 1];
             wasNull = (value == null);
-            return value == null ? 0 : (Integer) value;
+            if (value == null) return 0;
+            return value instanceof Number ? ((Number) value).intValue() : (Integer) value;
         }
 
         @Override
         public boolean getBoolean(int columnIndex) {
             Object value = rows[currentRow][columnIndex - 1];
             wasNull = (value == null);
-            return value != null && (Boolean) value;
+            if (value == null) return false;
+            if (value instanceof Number) return ((Number) value).intValue() != 0;
+            return (Boolean) value;
         }
 
         @Override
@@ -460,8 +527,20 @@ class PostgresqlManagerTest {
         @Override public boolean isClosed() { return false; }
         @Override public Blob getBlob(int columnIndex) { return null; }
         @Override public Clob getClob(int columnIndex) { return null; }
-        @Override public short getShort(int columnIndex) { return 0; }
-        @Override public long getLong(int columnIndex) { return 0; }
+        @Override
+        public short getShort(int columnIndex) {
+            Object value = rows[currentRow][columnIndex - 1];
+            wasNull = (value == null);
+            if (value == null) return 0;
+            return value instanceof Number ? ((Number) value).shortValue() : (Short) value;
+        }
+        @Override
+        public long getLong(int columnIndex) {
+            Object value = rows[currentRow][columnIndex - 1];
+            wasNull = (value == null);
+            if (value == null) return 0L;
+            return value instanceof Number ? ((Number) value).longValue() : (Long) value;
+        }
         @Override public Statement getStatement() { return null; }
         @Override public <T> T unwrap(Class<T> iface) { return null; }
         @Override public boolean isWrapperFor(Class<?> iface) { return false; }
