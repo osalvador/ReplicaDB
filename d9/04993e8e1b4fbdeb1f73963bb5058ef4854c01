@@ -1,0 +1,18 @@
+src/main/java/org/replicadb/manager/PostgresqlManager.java
+  h_f05deac661d90c 71-72,146,165,167,198-200,211,237-247
+src/test/java/org/replicadb/manager/PostgresqlManagerTest.java
+  h_f05deac661d90c 916-933
+src/test/java/org/replicadb/postgres/Postgres2PostgresTest.java
+  h_f05deac661d90c 19,503-566
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d904993e8e1b4fbdeb1f73963bb5058ef4854c01",
+  "prompts": {},
+  "humans": {
+    "h_f05deac661d90c": {
+      "author": "Oscar Salvador Magallanes <osalvador@gmail.com>"
+    }
+  }
+}
