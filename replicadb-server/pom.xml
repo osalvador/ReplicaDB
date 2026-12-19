@@ -13,7 +13,7 @@
 
     <groupId>org.replicadb</groupId>
     <artifactId>replicadb-server</artifactId>
-    <version>1.0.3</version>
+    <version>1.0.4</version>
 
     <properties>
         <java.version>17</java.version>
@@ -40,7 +40,7 @@
         <dependency>
             <groupId>org.replicadb</groupId>
             <artifactId>ReplicaDB</artifactId>
-            <version>1.0.3</version>
+            <version>1.0.4</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

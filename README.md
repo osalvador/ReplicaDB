@@ -73,8 +73,8 @@ database and output file.
 demo_dir=$(mktemp -d /tmp/replicadb-demo.XXXXXX)
 cd "$demo_dir"
 
-curl -fLO https://github.com/osalvador/ReplicaDB/releases/download/v1.0.3/ReplicaDB-1.0.3.tar.gz
-tar -xzf ReplicaDB-1.0.3.tar.gz
+curl -fLO https://github.com/osalvador/ReplicaDB/releases/download/v1.0.4/ReplicaDB-1.0.4.tar.gz
+tar -xzf ReplicaDB-1.0.4.tar.gz
 
 sqlite3 orders.db "CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT);
 INSERT INTO orders VALUES (1, 'pending');"
