@@ -211,4 +211,74 @@ class Oracle2PostgresTest {
 			LOG.info("✓ Flashback query test passed - Graceful fallback verified (replication succeeded without V$DATABASE)");
 		}
 	}
+
+	@Test
+	void testOracle2PostgresBinaryCopyWithNumericToIntegerTypes() throws ParseException, IOException, SQLException {
+		final String oracleTable = "T_BIN_423";
+		final String pgTable = "t_bin_423";
+
+		try (Statement oracleStmt = this.oracleConn.createStatement();
+		     Statement pgStmt = this.postgresConn.createStatement()) {
+			// Ensure clean state
+			try {
+				oracleStmt.execute("DROP TABLE " + oracleTable);
+			} catch (SQLException ignored) {
+				// Table may not exist yet
+			}
+			pgStmt.execute("DROP TABLE IF EXISTS " + pgTable);
+
+			// Issue #423 repro: Oracle NUMBER(19)/NUMBER(1) + BLOB -> PostgreSQL bigint/smallint/bytea
+			oracleStmt.execute("CREATE TABLE " + oracleTable + " (" +
+					"ID NUMBER(19) NOT NULL PRIMARY KEY, " +
+					"FLAG NUMBER(1), " +
+					"PAYLOAD BLOB)");
+			oracleStmt.execute("INSERT INTO " + oracleTable + " VALUES (1, 1, HEXTORAW('DEADBEEF'))");
+			oracleStmt.execute("INSERT INTO " + oracleTable + " VALUES (0, 0, HEXTORAW('CAFEBABE'))");
+
+			pgStmt.execute("CREATE TABLE " + pgTable + " (" +
+					"id bigint PRIMARY KEY, " +
+					"flag smallint, " +
+					"payload bytea)");
+
+			final String[] args = {"--options-file", RESOURCE_DIR + REPLICADB_CONF_FILE,
+					"--source-connect", oracle.getJdbcUrl(),
+					"--source-user", oracle.getUsername(),
+					"--source-password", oracle.getPassword(),
+					"--source-table", oracleTable,
+					"--sink-connect", postgres.getJdbcUrl(),
+					"--sink-user", postgres.getUsername(),
+					"--sink-password", postgres.getPassword(),
+					"--sink-table", pgTable,
+					"--mode", ReplicationMode.COMPLETE.getModeText(),
+					"--jobs", "1"};
+			final ToolOptions options = new ToolOptions(args);
+			assertEquals(0, ReplicaDB.processReplica(options),
+					"Oracle -> PostgreSQL binary COPY should succeed when sink uses bigint/smallint/bytea");
+
+			try (ResultSet rs = pgStmt.executeQuery("SELECT id, flag, payload FROM " + pgTable + " ORDER BY id")) {
+				assertTrue(rs.next(), "Row with id=0 should exist");
+				assertEquals(0L, rs.getLong("id"), "Oracle NUMBER(0) into bigint must be 0, not 281470681743360");
+				assertEquals((short) 0, rs.getShort("flag"));
+				assertArrayEquals(new byte[]{(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE}, rs.getBytes("payload"));
+
+				assertTrue(rs.next(), "Row with id=1 should exist");
+				assertEquals(1L, rs.getLong("id"));
+				assertEquals((short) 1, rs.getShort("flag"));
+				assertArrayEquals(new byte[]{(byte) 0xDE, (byte) 0xAD, (byte) 0xBE, (byte) 0xEF}, rs.getBytes("payload"));
+
+				assertFalse(rs.next(), "Should have exactly 2 rows");
+			}
+		} finally {
+			try (Statement oracleStmt = this.oracleConn.createStatement()) {
+				oracleStmt.execute("DROP TABLE " + oracleTable);
+			} catch (SQLException ignored) {
+				// Best-effort cleanup
+			}
+			try (Statement pgStmt = this.postgresConn.createStatement()) {
+				pgStmt.execute("DROP TABLE IF EXISTS " + pgTable);
+			} catch (SQLException ignored) {
+				// Best-effort cleanup
+			}
+		}
+	}
 }
