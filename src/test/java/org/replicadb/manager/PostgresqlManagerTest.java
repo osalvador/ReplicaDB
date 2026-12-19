@@ -992,4 +992,22 @@ class PostgresqlManagerTest {
         // Note: TRACE logging verification would require log capture infrastructure
         LOG.info("String fallback test completed successfully");
     }
+
+    @Test
+    void testEscapeTextCopyValue_escapesUnitSeparatorAndSpecialChars() {
+        assertEquals("a\\\u001Fb", PostgresqlManager.escapeTextCopyValue("a\u001Fb", false));
+        assertEquals("\\\u001F", PostgresqlManager.escapeTextCopyValue("\u001F", false));
+        assertEquals("a\\\u001F\\\u001Fb", PostgresqlManager.escapeTextCopyValue("a\u001F\u001Fb", false));
+        assertEquals("a\\\\\\\u001Fb", PostgresqlManager.escapeTextCopyValue("a\\\u001Fb", false));
+        assertEquals("line1\\nline2\\r\\\\\\\u001F\\N",
+                PostgresqlManager.escapeTextCopyValue("line1\nline2\r\\\u001F\u0000", false));
+        assertEquals("plain", PostgresqlManager.escapeTextCopyValue("plain", false));
+        assertEquals("", PostgresqlManager.escapeTextCopyValue("", false));
+    }
+
+    @Test
+    void testEscapeTextCopyValue_withDisableEscapeSkipsDelimiterAndControlEscaping() {
+        assertEquals("a\u001Fb\n\r\\", PostgresqlManager.escapeTextCopyValue("a\u001Fb\n\r\\", true));
+        assertEquals("a\\Nb", PostgresqlManager.escapeTextCopyValue("a\u0000b", true));
+    }
 }
