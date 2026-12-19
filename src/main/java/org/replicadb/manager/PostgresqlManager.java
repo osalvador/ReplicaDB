@@ -68,6 +68,8 @@ public class PostgresqlManager extends SqlManager {
     private static final Logger LOG = LogManager.getLogger(PostgresqlManager.class.getName());
 
     private final static char[] hexArray = "0123456789ABCDEF".toCharArray();
+    private static final char TEXT_COPY_UNIT_SEPARATOR = 0x1F;
+    private static final String TEXT_COPY_NULL_MARKER = "\\N";
 
     private Long chunkSize = 0L;
 
@@ -140,12 +142,10 @@ public class PostgresqlManager extends SqlManager {
             String copyCmd = getCopyCommand(tableName, allColumns);
             copyIn = copyManager.copyIn(copyCmd);
 
-            char unitSeparator = 0x1F;
-            char nullAscii = 0x00;
             int columnsNumber = rsmd.getColumnCount();
+            boolean disableEscape = Boolean.TRUE.equals(this.options.isSinkDisableEscape());
 
             StringBuilder row = new StringBuilder();
-            StringBuilder cols = new StringBuilder();
 
             byte[] bytes;
             String colValue = null;
@@ -162,9 +162,9 @@ public class PostgresqlManager extends SqlManager {
                     checkCancellation();
                     bt.acquiere();
 
-                    // Get Columns values
+                    // Get column values and escape each field before joining with the delimiter
                     for (int i = 1; i <= columnsNumber; i++) {
-                        if (i > 1) cols.append(unitSeparator);
+                        if (i > 1) row.append(TEXT_COPY_UNIT_SEPARATOR);
 
                         switch (rsmd.getColumnType(i)) {
 
@@ -195,16 +195,11 @@ public class PostgresqlManager extends SqlManager {
                         }
 
                         if (resultSet.wasNull() || colValue == null){
-                            colValue = String.valueOf(nullAscii);
+                            row.append(TEXT_COPY_NULL_MARKER);
+                        } else {
+                            row.append(escapeTextCopyValue(colValue, disableEscape));
                         }
-                        cols.append(colValue);
                     }
-
-                    // Escape special chars
-                    if (this.options.isSinkDisableEscape())
-                        row.append(cols.toString().replace("\u0000", "\\N"));
-                    else
-                        row.append(cols.toString().replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\u0000", "\\N"));
 
                     // Row ends with \n
                     row.append("\n");
@@ -213,11 +208,9 @@ public class PostgresqlManager extends SqlManager {
                     bytes = row.toString().getBytes(StandardCharsets.UTF_8);
                     copyIn.writeToCopy(bytes, 0, bytes.length);
 
-                    // Clear StringBuilders
+                    // Clear StringBuilder
                     row.setLength(0); // set length of buffer to 0
                     row.trimToSize();
-                    cols.setLength(0); // set length of buffer to 0
-                    cols.trimToSize();
                     totalRows++;
                 } while (resultSet.next());
             }
@@ -239,6 +232,17 @@ public class PostgresqlManager extends SqlManager {
         this.getConnection().commit();
 
         return totalRows;
+    }
+
+    static String escapeTextCopyValue(String value, boolean disableEscape) {
+        if (disableEscape) {
+            return value.replace("\u0000", TEXT_COPY_NULL_MARKER);
+        }
+        return value.replace("\\", "\\\\")
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\u001F", "\\\u001F")
+                .replace("\u0000", TEXT_COPY_NULL_MARKER);
     }
 
     private String getCopyCommand(String tableName, String allColumns) {

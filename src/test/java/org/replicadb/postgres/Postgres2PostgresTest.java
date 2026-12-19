@@ -16,6 +16,7 @@ import java.nio.file.Paths;
 import java.sql.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -497,6 +498,70 @@ class Postgres2PostgresTest {
         sinkStmt.close();
         
         LOG.info("✅ Text COPY validation passed for JSON/JSONB and XML types");
+    }
+
+    @Test
+    void testPostgres2PostgresTextCopyWithUnitSeparator() throws ParseException, IOException, SQLException {
+        String sourceTable = "t_us_source";
+        String sinkTable = "t_us_sink";
+
+        try (Statement stmt = postgresConn.createStatement()) {
+            stmt.execute("DROP TABLE IF EXISTS " + sinkTable);
+            stmt.execute("DROP TABLE IF EXISTS " + sourceTable);
+            stmt.execute("CREATE TABLE " + sourceTable + " (id bigint PRIMARY KEY, val varchar(100), val2 text)");
+            stmt.execute("CREATE TABLE " + sinkTable + " (id bigint PRIMARY KEY, val varchar(100), val2 text)");
+
+            stmt.execute("INSERT INTO " + sourceTable + " VALUES (1, 'a' || chr(31) || 'b', 'ok')");
+            stmt.execute("INSERT INTO " + sourceTable + " VALUES (2, chr(31), 'single')");
+            stmt.execute("INSERT INTO " + sourceTable + " VALUES (3, chr(31) || 'start', 'end' || chr(31))");
+            stmt.execute("INSERT INTO " + sourceTable + " VALUES (4, E'a\\\\' || chr(31) || 'b', 'slash-before-us')");
+            stmt.execute("INSERT INTO " + sourceTable + " VALUES (5, 'a' || chr(31) || chr(31) || 'b', 'double-us')");
+            stmt.execute("INSERT INTO " + sourceTable + " VALUES (6, E'line1\\nline2\\rline3\\t' || chr(31) || E'\\\\end', 'mixed')");
+            stmt.execute("INSERT INTO " + sourceTable + " VALUES (7, NULL, '')");
+            stmt.execute("INSERT INTO " + sourceTable + " VALUES (8, E'trail\\\\', 'after')");
+            stmt.execute("INSERT INTO " + sourceTable + " VALUES (9, 'normal', 'last' || chr(31) || 'col')");
+        }
+
+        try {
+            String[] args = {
+                    "--source-connect", postgres.getJdbcUrl(),
+                    "--source-user", postgres.getUsername(),
+                    "--source-password", postgres.getPassword(),
+                    "--source-table", sourceTable,
+                    "--sink-connect", postgres.getJdbcUrl(),
+                    "--sink-user", postgres.getUsername(),
+                    "--sink-password", postgres.getPassword(),
+                    "--sink-table", sinkTable,
+                    "--mode", ReplicationMode.COMPLETE.getModeText(),
+                    "--jobs", "1"
+            };
+
+            ToolOptions options = new ToolOptions(args);
+            assertEquals(0, ReplicaDB.processReplica(options));
+
+            try (Statement sourceStmt = postgresConn.createStatement();
+                 Statement sinkStmt = postgresConn.createStatement();
+                 ResultSet sourceRs = sourceStmt.executeQuery("SELECT id, val, val2 FROM " + sourceTable + " ORDER BY id");
+                 ResultSet sinkRs = sinkStmt.executeQuery("SELECT id, val, val2 FROM " + sinkTable + " ORDER BY id")) {
+                int rowCount = 0;
+                while (sourceRs.next()) {
+                    assertTrue(sinkRs.next(), "Sink should contain row for id=" + sourceRs.getLong("id"));
+                    assertEquals(sourceRs.getLong("id"), sinkRs.getLong("id"));
+                    assertEquals(sourceRs.getString("val"), sinkRs.getString("val"),
+                            "val should match for id=" + sourceRs.getLong("id"));
+                    assertEquals(sourceRs.getString("val2"), sinkRs.getString("val2"),
+                            "val2 should match for id=" + sourceRs.getLong("id"));
+                    rowCount++;
+                }
+                assertEquals(9, rowCount, "Should replicate all 9 rows containing 0x1F and special characters");
+                assertFalse(sinkRs.next(), "Sink should not contain extra rows");
+            }
+        } finally {
+            try (Statement stmt = postgresConn.createStatement()) {
+                stmt.execute("DROP TABLE IF EXISTS " + sinkTable);
+                stmt.execute("DROP TABLE IF EXISTS " + sourceTable);
+            }
+        }
     }
 
     private void assertArrayEquals(byte[] expected, byte[] actual, String message) {
