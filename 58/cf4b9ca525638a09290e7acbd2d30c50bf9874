@@ -1,0 +1,14 @@
+src/test/java/org/replicadb/oracle/Oracle2PostgresTest.java
+  h_f05deac661d90c 214-283
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "58cf4b9ca525638a09290e7acbd2d30c50bf9874",
+  "prompts": {},
+  "humans": {
+    "h_f05deac661d90c": {
+      "author": "Oscar Salvador Magallanes <osalvador@gmail.com>"
+    }
+  }
+}
