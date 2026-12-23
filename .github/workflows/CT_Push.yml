@@ -7,9 +7,12 @@ on:
   push:
     branches: [ master ]
     paths-ignore:
-      - 'README.md'
       - 'docs/**'
+      - '**/*.md'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   workflow_dispatch:
   workflow_call:
     inputs:
