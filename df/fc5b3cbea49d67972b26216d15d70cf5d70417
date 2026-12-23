@@ -1,0 +1,16 @@
+docs/package-lock.json
+  h_f05deac661d90c 24,4877-4879,4882-4887,4890,4894-4903,4906-4918,4921-4922,4962-4964,4967-4972,4975,4979-5009,5059-5061,5064,5126-5128,8146-8148,8151,8293-8295
+docs/package.json
+  h_f05deac661d90c 38,44,46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "dffc5b3cbea49d67972b26216d15d70cf5d70417",
+  "prompts": {},
+  "humans": {
+    "h_f05deac661d90c": {
+      "author": "Oscar Salvador Magallanes <osalvador@gmail.com>"
+    }
+  }
+}
