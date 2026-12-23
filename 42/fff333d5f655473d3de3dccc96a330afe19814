@@ -1,0 +1,16 @@
+.github/workflows/CT_Push.yml
+  h_f05deac661d90c 11,13-15
+.github/workflows/codeql-analysis.yml
+  h_f05deac661d90c 17-19,23-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "42fff333d5f655473d3de3dccc96a330afe19814",
+  "prompts": {},
+  "humans": {
+    "h_f05deac661d90c": {
+      "author": "Oscar Salvador Magallanes <osalvador@gmail.com>"
+    }
+  }
+}
