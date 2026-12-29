@@ -1,0 +1,16 @@
+pom.xml
+  h_f05deac661d90c 378-382
+src/test/java/org/replicadb/manager/AzureIdentityNettyCompatibilityTest.java
+  h_f05deac661d90c 1-127
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8a263b4e1addf7b999a7116533361e61b193db5e",
+  "prompts": {},
+  "humans": {
+    "h_f05deac661d90c": {
+      "author": "Oscar Salvador Magallanes <osalvador@gmail.com>"
+    }
+  }
+}
